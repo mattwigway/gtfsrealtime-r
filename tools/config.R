@@ -70,6 +70,9 @@ cfg = if (is_debug) "debug" else "release"
   ""
 )
 
+# rwasm's cargo wrapper uses bash syntax but gets run by dash in the webR image
+.cargo = ifelse(is_wasm, 'bash "$$(command -v cargo)"', "cargo")
+
 # read in the Makevars.in file checking
 is_windows = .Platform[["OS.type"]] == "windows"
 
@@ -96,7 +99,7 @@ if (file.exists(mv_ofp)) {
 # read as a single string
 mv_txt = readLines(mv_fp)
 
-.windows_target <- if (grepl("aarch", R.version$platform)) {
+.windows_target = if (grepl("aarch", R.version$platform)) {
   "aarch64-pc-windows-gnullvm"
 } else if (grepl("clang", Sys.getenv("R_COMPILED_BY"))) {
   "x86_64-pc-windows-gnullvm"
@@ -113,7 +116,8 @@ new_txt = gsub("@CRAN_FLAGS@", .cran_flags, mv_txt) |>
   gsub("@CLEAN_TARGET@", .clean_targets, x = _) |>
   gsub("@LIBDIR@", .libdir, x = _) |>
   gsub("@TARGET@", .target, x = _) |>
-  gsub("@PANIC_EXPORTS@", .panic_exports, x = _)
+  gsub("@PANIC_EXPORTS@", .panic_exports, x = _) |>
+  gsub("@CARGO@", .cargo, x = _)
 
 message("Writing `", mv_ofp, "`.")
 con = file(mv_ofp, open = "wb")
