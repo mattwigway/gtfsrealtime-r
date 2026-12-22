@@ -8,6 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+    - uses: arduino/setup-protoc@v3
+        # avoid rate limit errors, https://github.com/arduino/setup-protoc/issues/6
+      with:
+        repo-token: ${{ secrets.GITHUB_TOKEN }}
     - name: Build wasm packages
       uses: r-wasm/actions/build-rwasm@v3
       with:
