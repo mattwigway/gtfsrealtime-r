@@ -12,6 +12,9 @@ jobs:
         # avoid rate limit errors, https://github.com/arduino/setup-protoc/issues/6
       with:
         repo-token: ${{ secrets.GITHUB_TOKEN }}
+    # pre-generate protoc code so protoc is not needed in docker wasm container
+    - name: Generate protobuf code
+      run: cargo check --manifest-path src/rust/Cargo.toml
     - name: Build wasm packages
       uses: r-wasm/actions/build-rwasm@v3
       with:
