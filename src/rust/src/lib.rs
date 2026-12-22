@@ -13,6 +13,7 @@ pub mod transit_realtime {
 }
 
 mod alert;
+mod asyncutil;
 mod check_types;
 mod enums;
 mod id_deduplicator;

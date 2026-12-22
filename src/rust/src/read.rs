@@ -3,14 +3,17 @@ use std::{
     io::{Read, Seek},
 };
 
-use bytes::BytesMut;
+use bytes::Bytes;
 use bzip2::read::BzDecoder;
 use extendr_api::prelude::*;
 use flate2::read::GzDecoder;
 use prost::Message;
 use zip::ZipArchive;
 
-use crate::transit_realtime::{feed_header::Incrementality, FeedMessage};
+use crate::{
+    asyncutil::get_async_runtime,
+    transit_realtime::{feed_header::Incrementality, FeedMessage},
+};
 
 const BZIP2_MAGIC_BYTES: [u8; 3] = [b'B', b'Z', b'h'];
 const GZIP_MAGIC_BYTES: [u8; 3] = [0x1f, 0x8b, 0x08];
@@ -20,17 +23,13 @@ pub fn read_feed(
     path: String,
 ) -> std::result::Result<Vec<FeedMessage>, Box<dyn std::error::Error>> {
     if path.starts_with("https://") || path.starts_with("http://") {
-        let mut buf: Vec<u8> = Vec::new();
-
-        ureq::get(path)
-            .header("User-Agent", "R gtfsrealtime")
-            .call()?
-            .body_mut()
-            .as_reader()
-            .read_to_end(&mut buf)?;
+        let runtime = get_async_runtime();
+        let req = reqwest::Client::new();
+        let res = runtime.block_on(req.get(path).header("User-Agent", "R gtfsrealtime").send())?;
+        let bytes = runtime.block_on(res.bytes())?;
 
         // we don't support reading zip files of multiple days over the internet
-        Ok(vec![read_one_feed(buf)?])
+        Ok(vec![read_one_feed(bytes)?])
     } else {
         // check if it's a zip file
         let mut header = [0u8; 4];
@@ -50,7 +49,7 @@ pub fn read_feed(
                     let mut buf: Vec<u8> = Vec::new();
                     entry.read_to_end(&mut buf)?;
 
-                    match read_one_feed(buf) {
+                    match read_one_feed(Bytes::from(buf)) {
                         Ok(msg) => messages.push(msg),
                         Err(e) => {
                             // don't warn about weird apple files
@@ -74,12 +73,12 @@ pub fn read_feed(
             file.read_to_end(&mut buf)?;
 
             // single file
-            Ok(vec![read_one_feed(buf)?])
+            Ok(vec![read_one_feed(Bytes::from(buf))?])
         }
     }
 }
 
-fn read_one_feed(mut buf: Vec<u8>) -> std::result::Result<FeedMessage, Box<dyn std::error::Error>> {
+fn read_one_feed(mut buf: Bytes) -> std::result::Result<FeedMessage, Box<dyn std::error::Error>> {
     if buf.len() < 3 {
         return Err(Box::new(extendr_api::Error::Other(
             "File is not a GTFS realtime feed".to_string(),
@@ -90,19 +89,20 @@ fn read_one_feed(mut buf: Vec<u8>) -> std::result::Result<FeedMessage, Box<dyn s
 
     // transparently handle Bzipped or Gzipped data
     if first_three == BZIP2_MAGIC_BYTES {
-        let mut buf2 = Vec::new();
-        let mut decompressor = BzDecoder::new(&buf[..]);
-        decompressor.read_to_end(&mut buf2)?;
-        buf = buf2;
+        {
+            let mut buf2 = Vec::new();
+            let mut decompressor = BzDecoder::new(&buf[..]);
+            decompressor.read_to_end(&mut buf2)?;
+            buf = Bytes::from(buf2);
+        }
     } else if first_three == GZIP_MAGIC_BYTES {
         let mut buf2 = Vec::new();
         let mut decompressor = GzDecoder::new(&buf[..]);
         decompressor.read_to_end(&mut buf2)?;
-        buf = buf2;
+        buf = Bytes::from(buf2);
     }
 
-    let byt = BytesMut::from(buf.as_slice());
-    let msg = FeedMessage::decode(byt)?;
+    let msg = FeedMessage::decode(buf)?;
 
     if msg.header.incrementality == Some(Incrementality::Differential as i32) {
         return Err(Box::new(extendr_api::Error::Other(
