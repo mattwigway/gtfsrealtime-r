@@ -14,3 +14,4 @@ jobs:
         packages: local::.
       env:
         GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+        SHELL: bash
