@@ -1,5 +1,8 @@
 # I don't know of a way to run R CMD check in wasm
 on: push
+permissions:
+  contents: read
+  packages: read
 jobs:
   repo:
     runs-on: ubuntu-latest
@@ -9,3 +12,5 @@ jobs:
       uses: r-wasm/actions/build-rwasm@v3
       with:
         packages: local::.
+      env:
+        GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
