@@ -99,7 +99,7 @@ if (file.exists(mv_ofp)) {
 # read as a single string
 mv_txt = readLines(mv_fp)
 
-.windows_target <- if (grepl("aarch", R.version$platform)) {
+.windows_target = if (grepl("aarch", R.version$platform)) {
   "aarch64-pc-windows-gnullvm"
 } else if (grepl("clang", Sys.getenv("R_COMPILED_BY"))) {
   "x86_64-pc-windows-gnullvm"
