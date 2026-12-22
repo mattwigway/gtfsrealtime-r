@@ -1,0 +1,9 @@
+# I don't know of a way to run R CMD check in wasm
+on: push
+jobs:
+  repo:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build wasm packages
+      uses: r-wasm/actions/build-rwasm@v3
